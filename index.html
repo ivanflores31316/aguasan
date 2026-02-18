@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Agua - Almacenamiento en Nube</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
+        @media print { .no-print { display: none !important; } .print-only { display: block !important; } }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div id="loading-overlay" class="fixed inset-0 bg-white z-[300] flex items-center justify-center">
+        <div class="text-center">
+            <div class="inline-block w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            <p class="mt-4 text-gray-600 font-medium">Conectando al servidor de la colonia...</p>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 text-center no-print" id="main-header">
+            <h1 class="text-4xl font-extrabold text-blue-800 mb-2">Sistema de Agua Residencial</h1>
+            <p class="text-gray-600">Gestión en la Nube (Sincronizado)</p>
+        </header>
+
+        <!-- PANTALLA DE SELECCIÓN INICIAL -->
+        <section id="view-auth-choice" class="view-section active flex flex-col items-center justify-center space-y-6 mt-20">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
+                <button onclick="showAuth('propietario-login')" class="p-8 glass-card rounded-2xl border-2 border-transparent hover:border-blue-500 transition-all text-center group">
+                    <div class="text-4xl mb-4 group-hover:scale-110 transition-transform">🏠</div>
+                    <h3 class="text-xl font-bold text-gray-800">Soy Propietario</h3>
+                    <p class="text-sm text-gray-500">Pagar y ver mi historial</p>
+                </button>
+                <button onclick="showAuth('admin-login')" class="p-8 glass-card rounded-2xl border-2 border-transparent hover:border-blue-900 transition-all text-center group">
+                    <div class="text-4xl mb-4 group-hover:scale-110 transition-transform">🔑</div>
+                    <h3 class="text-xl font-bold text-gray-800">Administración</h3>
+                    <p class="text-sm text-gray-500">Panel de Control</p>
+                </button>
+            </div>
+        </section>
+
+        <!-- LOGIN PROPIETARIO -->
+        <section id="view-propietario-login" class="view-section max-w-md mx-auto mt-10">
+            <div class="glass-card p-8 rounded-2xl shadow-xl">
+                <h3 class="text-2xl font-bold mb-6 text-center">Inicio de Sesión</h3>
+                <form id="prop-login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium">Número de Casa</label>
+                        <input type="text" id="login-house" required class="w-full p-2 border rounded-lg mt-1" placeholder="Ej: A-12">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium">Contraseña</label>
+                        <input type="password" id="login-pass" required class="w-full p-2 border rounded-lg mt-1">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors">Entrar</button>
+                </form>
+                <p class="mt-4 text-center text-sm">¿No tienes cuenta? <button onclick="showAuth('propietario-reg')" class="text-blue-600 font-bold hover:underline">Regístrate aquí</button></p>
+                <button onclick="showAuth('auth-choice')" class="w-full mt-4 text-gray-500 text-sm">Volver</button>
+            </div>
+        </section>
+
+        <!-- REGISTRO PROPIETARIO -->
+        <section id="view-propietario-reg" class="view-section max-w-md mx-auto mt-10">
+            <div class="glass-card p-8 rounded-2xl shadow-xl">
+                <h3 class="text-2xl font-bold mb-6 text-center">Registro Nuevo Propietario</h3>
+                <form id="prop-reg-form" class="space-y-4">
+                    <input type="text" id="reg-name" placeholder="Nombre Completo" required class="w-full p-2 border rounded-lg">
+                    <input type="text" id="reg-house" placeholder="Número de Casa (ID único)" required class="w-full p-2 border rounded-lg">
+                    <input type="password" id="reg-pass" placeholder="Crear Contraseña" required class="w-full p-2 border rounded-lg">
+                    <button type="submit" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 transition-colors">Crear Cuenta</button>
+                </form>
+                <button onclick="showAuth('propietario-login')" class="w-full mt-4 text-blue-600 text-sm font-bold">Ya tengo cuenta, iniciar sesión</button>
+            </div>
+        </section>
+
+        <!-- LOGIN ADMIN -->
+        <section id="view-admin-login" class="view-section max-w-md mx-auto mt-10">
+            <div class="glass-card p-8 rounded-2xl shadow-xl bg-gray-900 text-white">
+                <h3 class="text-2xl font-bold mb-6 text-center text-blue-400">Acceso Restringido</h3>
+                <form id="admin-login-form" class="space-y-4">
+                    <input type="text" id="admin-id" placeholder="ID Administrador" required class="w-full p-2 border rounded-lg text-black">
+                    <input type="password" id="admin-pass" placeholder="Contraseña Maestra" required class="w-full p-2 border rounded-lg text-black">
+                    <button type="submit" class="w-full bg-blue-500 text-white py-3 rounded-lg font-bold hover:bg-blue-400">Acceder al Panel</button>
+                </form>
+                <button onclick="showAuth('auth-choice')" class="w-full mt-4 text-gray-400 text-sm">Cancelar</button>
+            </div>
+        </section>
+
+        <!-- DASHBOARD PROPIETARIO -->
+        <section id="view-prop-dashboard" class="view-section">
+            <div class="flex justify-between items-center mb-8 bg-white p-4 rounded-xl shadow-sm">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800" id="welcome-user">Hola</h2>
+                    <p class="text-sm text-gray-500">Casa: <span id="user-house-tag" class="font-bold text-blue-600"></span></p>
+                </div>
+                <button onclick="logout()" class="bg-red-50 text-red-600 px-4 py-2 rounded-lg font-bold hover:bg-red-100">Cerrar Sesión</button>
+            </div>
+
+            <div class="glass-card rounded-2xl shadow-xl p-6 md:p-10">
+                <div class="grid md:grid-cols-3 gap-8">
+                    <div class="md:col-span-1 bg-blue-50 p-6 rounded-xl border border-blue-100">
+                        <h3 class="text-lg font-bold text-blue-900 mb-4 flex items-center">
+                            <span class="mr-2">💳</span> Datos de Pago
+                        </h3>
+                        <div id="display-bank-info" class="space-y-3 text-sm text-blue-800">Cargando datos bancarios...</div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <h3 class="text-2xl font-bold text-gray-800 mb-6">Reportar Nuevo Pago</h3>
+                        <form id="payment-form" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Tipo de Cuota</label>
+                                    <select id="pay-type" class="w-full rounded-md border p-2 bg-white"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Mes correspondiente</label>
+                                    <input type="month" id="pay-month" required class="w-full rounded-md border p-2 bg-white">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:shadow-lg transition-shadow">Enviar Comprobante para Revisión</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="mt-12">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">Mi Historial de Pagos</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 text-center">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Periodo</th>
+                                    <th class="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Tipo</th>
+                                    <th class="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Monto</th>
+                                    <th class="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Estatus</th>
+                                    <th class="px-6 py-3 text-xs font-medium text-gray-500 uppercase">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="user-payments-table" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DASHBOARD ADMIN -->
+        <section id="view-admin-dashboard" class="view-section">
+            <div class="flex justify-between items-center mb-8 bg-gray-900 text-white p-4 rounded-xl shadow-lg">
+                <h2 class="text-xl font-bold">Panel de Administración de la Colonia</h2>
+                <button onclick="logout()" class="text-red-400 font-bold hover:underline">Cerrar Sesión</button>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="md:col-span-1 space-y-6">
+                    <div class="bg-white p-6 rounded-xl border-t-4 border-green-500 shadow-md">
+                        <h3 class="text-lg font-bold text-gray-600 mb-1">Recaudación Total</h3>
+                        <div class="text-3xl font-black text-green-600" id="total-caja">$0.00</div>
+                        <p class="text-xs text-gray-400 mt-2">Suma de todos los pagos confirmados</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Ajustar Tarifas Globales</h3>
+                        <form id="admin-prices-form" class="space-y-4">
+                            <div>
+                                <label class="text-xs font-bold text-gray-400 uppercase">Cuota Mensual ($)</label>
+                                <input type="number" id="price-monthly" step="0.01" class="w-full p-2 border rounded font-bold">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-400 uppercase">Cuota Anual ($)</label>
+                                <input type="number" id="price-yearly" step="0.01" class="w-full p-2 border rounded font-bold">
+                            </div>
+                            <button type="submit" class="w-full bg-blue-800 text-white py-2 rounded font-bold hover:bg-blue-700">Guardar y Sincronizar</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="md:col-span-2 glass-card p-6 rounded-2xl shadow-xl border-t-4 border-yellow-500">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-6">Pagos Pendientes de Validación</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Casa / Nombre</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Monto</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Tipo</th>
+                                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-pending-table" class="bg-white divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL DE RECIBO -->
+    <div id="receipt-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center p-4 z-50 no-print">
+        <div class="bg-white p-8 rounded-lg max-w-md w-full shadow-2xl relative">
+            <button onclick="closeReceipt()" class="absolute top-4 right-4 text-gray-400 text-2xl hover:text-gray-600">&times;</button>
+            <div id="receipt-content"></div>
+            <div class="mt-6 flex gap-4">
+                <button onclick="window.print()" class="flex-1 bg-blue-600 text-white py-2 rounded-lg font-bold">Imprimir / PDF</button>
+                <button onclick="closeReceipt()" class="flex-1 bg-gray-100 text-gray-700 py-2 rounded-lg font-bold">Cerrar</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ÁREA DE IMPRESIÓN OCULTA -->
+    <div id="print-area" class="print-only p-10 border-2 border-black"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, addDoc, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CONFIGURACIÓN DE FIREBASE
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        // ID de la aplicación para que todos compartan los mismos datos
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'colonia-agua-v1';
+
+        // ESTADO GLOBAL
+        let localState = {
+            config: { monthly: 250, yearly: 2700, bank: "Banco del Bienestar", owner: "Tesorería Colonia", clabe: "0123 4567 8901 2345 67" },
+            users: [],
+            payments: [],
+            currentUser: null,
+            isAdmin: false
+        };
+
+        const ADMIN_CREDENTIALS = { id: "admin", pass: "agua2024" };
+
+        // 1. AUTENTICACIÓN (REGLA 3)
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error("Error de conexión:", err);
+                showNotice("Error al conectar con la base de datos.");
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                setupListeners();
+                document.getElementById('loading-overlay').style.display = 'none';
+            }
+        });
+
+        initAuth();
+
+        // 2. ESCUCHADORES EN TIEMPO REAL (SINCRONIZACIÓN AUTOMÁTICA)
+        function setupListeners() {
+            // Sincronizar Precios y Banco (Ruta: artifacts/ID/public/data/settings/main)
+            const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'main');
+            onSnapshot(settingsDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    localState.config = docSnap.data();
+                } else {
+                    setDoc(settingsDocRef, localState.config);
+                }
+                renderUI();
+            });
+
+            // Sincronizar Usuarios registrados
+            const usersCollRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+            onSnapshot(usersCollRef, (snap) => {
+                localState.users = snap.docs.map(d => d.data());
+            });
+
+            // Sincronizar Pagos
+            const paymentsCollRef = collection(db, 'artifacts', appId, 'public', 'data', 'payments');
+            onSnapshot(paymentsCollRef, (snap) => {
+                localState.payments = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+                renderUI();
+            });
+        }
+
+        // NAVEGACIÓN
+        window.showAuth = (view) => {
+            document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+            document.getElementById('view-' + view).classList.add('active');
+            window.scrollTo(0,0);
+        };
+
+        window.logout = () => {
+            localState.currentUser = null;
+            localState.isAdmin = false;
+            showAuth('auth-choice');
+        };
+
+        // EVENTOS DE FORMULARIO
+        document.getElementById('prop-reg-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const house = document.getElementById('reg-house').value.trim().toUpperCase();
+            if (localState.users.find(u => u.house === house)) return showNotice("Esta casa ya está registrada.");
+
+            const newUser = {
+                name: document.getElementById('reg-name').value,
+                house: house,
+                password: document.getElementById('reg-pass').value
+            };
+
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', house), newUser);
+            showNotice("Cuenta creada con éxito.");
+            showAuth('propietario-login');
+        };
+
+        document.getElementById('prop-login-form').onsubmit = (e) => {
+            e.preventDefault();
+            const house = document.getElementById('login-house').value.trim().toUpperCase();
+            const pass = document.getElementById('login-pass').value;
+            const user = localState.users.find(u => u.house === house && u.password === pass);
+            
+            if (user) {
+                localState.currentUser = user;
+                showAuth('prop-dashboard');
+                renderUI();
+            } else showNotice("Casa o contraseña incorrecta.");
+        };
+
+        document.getElementById('admin-login-form').onsubmit = (e) => {
+            e.preventDefault();
+            if (document.getElementById('admin-id').value === ADMIN_CREDENTIALS.id && 
+                document.getElementById('admin-pass').value === ADMIN_CREDENTIALS.pass) {
+                localState.isAdmin = true;
+                showAuth('admin-dashboard');
+                renderUI();
+            } else showNotice("Acceso administrativo denegado.");
+        };
+
+        document.getElementById('payment-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const type = document.getElementById('pay-type').value;
+            const amount = type === 'Anual' ? localState.config.yearly : localState.config.monthly;
+
+            const newPayment = {
+                userHouse: localState.currentUser.house,
+                name: localState.currentUser.name,
+                type: type,
+                month: document.getElementById('pay-month').value,
+                amount: amount,
+                status: 'Pendiente',
+                timestamp: Date.now(),
+                date: new Date().toLocaleString()
+            };
+
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'payments'), newPayment);
+            showNotice("Reporte enviado al administrador.");
+            e.target.reset();
+        };
+
+        window.confirmPayment = async (id) => {
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'payments', id);
+            await updateDoc(ref, { status: 'Confirmado', confirmDate: new Date().toLocaleString() });
+            showNotice("Pago confirmado.");
+        };
+
+        document.getElementById('admin-prices-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const monthly = parseFloat(document.getElementById('price-monthly').value);
+            const yearly = parseFloat(document.getElementById('price-yearly').value);
+            
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'main'), { monthly, yearly });
+            showNotice("Nuevos precios sincronizados con todos los usuarios.");
+        };
+
+        // RENDERIZADO DE INTERFAZ
+        function renderUI() {
+            const { config, currentUser, isAdmin, payments } = localState;
+
+            // Precios en Propietario
+            const paySelect = document.getElementById('pay-type');
+            if (paySelect) {
+                paySelect.innerHTML = `
+                    <option value="Mensual">Mensual - $${config.monthly}</option>
+                    <option value="Anual">Anual - $${config.yearly}</option>
+                `;
+            }
+
+            // Datos Bancarios
+            const bankBox = document.getElementById('display-bank-info');
+            if (bankBox) {
+                bankBox.innerHTML = `
+                    <p><strong>Titular:</strong> ${config.owner}</p>
+                    <p><strong>Banco:</strong> ${config.bank}</p>
+                    <p><strong>CLABE:</strong> <code class="bg-blue-100 px-1 rounded">${config.clabe}</code></p>
+                `;
+            }
+
+            // Precios en Admin
+            const pm = document.getElementById('price-monthly');
+            const py = document.getElementById('price-yearly');
+            if (pm && !pm.matches(':focus')) pm.value = config.monthly;
+            if (py && !py.matches(':focus')) py.value = config.yearly;
+
+            // Tabla Propietario
+            if (currentUser) {
+                document.getElementById('user-house-tag').innerText = currentUser.house;
+                document.getElementById('welcome-user').innerText = `Hola, ${currentUser.name}`;
+                
+                const table = document.getElementById('user-payments-table');
+                table.innerHTML = '';
+                const mine = payments.filter(p => p.userHouse === currentUser.house);
+                mine.sort((a,b) => b.timestamp - a.timestamp).forEach(p => {
+                    const statusClass = p.status === 'Confirmado' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700';
+                    table.innerHTML += `
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-6 py-4 font-bold">${p.month}</td>
+                            <td class="px-6 py-4 text-gray-500">${p.type}</td>
+                            <td class="px-6 py-4 font-semibold">$${p.amount}</td>
+                            <td class="px-6 py-4"><span class="px-3 py-1 text-xs rounded-full font-bold ${statusClass}">${p.status}</span></td>
+                            <td class="px-6 py-4">${p.status === 'Confirmado' ? `<button onclick="showReceipt('${p.id}')" class="text-blue-600 hover:text-blue-800 font-bold decoration-dotted underline">Ver Recibo</button>` : '---'}</td>
+                        </tr>`;
+                });
+            }
+
+            // Tabla Admin
+            if (isAdmin) {
+                const pendingTable = document.getElementById('admin-pending-table');
+                pendingTable.innerHTML = '';
+                payments.filter(p => p.status === 'Pendiente').sort((a,b) => a.timestamp - b.timestamp).forEach(p => {
+                    pendingTable.innerHTML += `
+                        <tr class="border-b">
+                            <td class="px-4 py-4"><div class="font-bold">Casa ${p.userHouse}</div><div class="text-xs text-gray-500">${p.name}</div></td>
+                            <td class="px-4 py-4 font-bold text-blue-800">$${p.amount}</td>
+                            <td class="px-4 py-4 text-sm">${p.month} (${p.type})</td>
+                            <td class="px-4 py-4 text-center">
+                                <button onclick="confirmPayment('${p.id}')" class="bg-green-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-green-700">CONFIRMAR PAGO</button>
+                            </td>
+                        </tr>`;
+                });
+                const total = payments.filter(p => p.status === 'Confirmado').reduce((acc, curr) => acc + curr.amount, 0);
+                document.getElementById('total-caja').innerText = `$${total.toLocaleString('es-MX', { minimumFractionDigits: 2 })}`;
+            }
+        }
+
+        // RECIBOS
+        window.showReceipt = (id) => {
+            const p = localState.payments.find(x => x.id === id);
+            if (!p) return;
+            const content = `
+                <div class="p-6 border-4 border-double border-blue-900 bg-blue-50">
+                    <div class="text-center mb-6">
+                        <h2 class="text-2xl font-black text-blue-900 uppercase">Recibo Oficial de Pago</h2>
+                        <p class="text-xs text-blue-700">Comité de Agua Residencial - ${appId}</p>
+                    </div>
+                    <div class="space-y-3 text-gray-800">
+                        <div class="flex justify-between border-b border-blue-200 pb-1"><span>Folio Digital:</span> <span class="font-mono text-xs">${p.id}</span></div>
+                        <div class="flex justify-between border-b border-blue-200 pb-1"><span>Propietario:</span> <span class="font-bold">${p.name}</span></div>
+                        <div class="flex justify-between border-b border-blue-200 pb-1"><span>Número de Casa:</span> <span class="font-bold">${p.userHouse}</span></div>
+                        <div class="flex justify-between border-b border-blue-200 pb-1"><span>Concepto:</span> <span>Cuota ${p.type} (${p.month})</span></div>
+                        <div class="flex justify-between border-b border-blue-200 pb-1"><span>Fecha Reporte:</span> <span>${p.date}</span></div>
+                        <div class="flex justify-between border-b border-blue-200 pb-1"><span>Fecha Validación:</span> <span>${p.confirmDate || '---'}</span></div>
+                        <div class="flex justify-between pt-4"><span class="text-xl font-bold">TOTAL PAGADO:</span> <span class="text-2xl font-black text-green-700">$${p.amount}.00</span></div>
+                    </div>
+                    <div class="mt-8 text-center">
+                        <div class="inline-block border-t-2 border-blue-900 px-8 pt-2 text-xs font-bold text-blue-900">SELLO DIGITAL DE TESORERÍA</div>
+                    </div>
+                </div>`;
+            document.getElementById('receipt-content').innerHTML = content;
+            document.getElementById('print-area').innerHTML = content;
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        };
+
+        window.closeReceipt = () => document.getElementById('receipt-modal').classList.add('hidden');
+        
+        function showNotice(msg) {
+            const div = document.createElement('div');
+            div.className = "fixed bottom-10 left-1/2 -translate-x-1/2 bg-blue-900 text-white px-8 py-3 rounded-xl shadow-2xl z-[500] animate-bounce font-bold";
+            div.innerText = msg;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 4000);
+        }
+    </script>
+</body>
+</html>
